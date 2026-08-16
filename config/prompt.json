@@ -1,0 +1,8 @@
+{
+  "segments": {
+    "git": true,
+    "exit_code": true
+  },
+  "max_branch_chars": 24,
+  "csv_export": ""
+}
