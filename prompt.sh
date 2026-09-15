@@ -7,6 +7,7 @@ PROMPT_CONFIG="${PROMPT_CONFIG:-$PROMPT_ROOT/config/prompt.json}"
 _prompt_cfg_git=1
 _prompt_cfg_exit=1
 _prompt_cfg_max_branch=24
+_prompt_cfg_csv="${PROMPT_CSV:-}"
 
 for _prompt_module in git_segment exit_segment; do
   if [ -r "$PROMPT_ROOT/lib/$_prompt_module.sh" ]; then
@@ -34,19 +35,33 @@ segments = data.get("segments", {})
 print(int(bool(segments.get("git", True))))
 print(int(bool(segments.get("exit_code", True))))
 print(int(data.get("max_branch_chars", 24)))
+print(data.get("csv_export") or "")
 PY
 ) || return 0
   {
     read -r _prompt_cfg_git
     read -r _prompt_cfg_exit
     read -r _prompt_cfg_max_branch
+    read -r _prompt_cfg_csv
   } <<<"$dump"
+}
+
+_prompt_export_csv() {
+  local code="$1" branch="$2" elapsed="$3"
+  [ -n "$_prompt_cfg_csv" ] || return 0
+  if [ ! -s "$_prompt_cfg_csv" ]; then
+    printf 'timestamp,exit_code,branch,elapsed_ms\n' >>"$_prompt_cfg_csv" || return 0
+  fi
+  printf '%s,%s,%s,%s\n' \
+    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$code" "${branch:-none}" "$elapsed" \
+    >>"$_prompt_cfg_csv"
 }
 
 _prompt_build() {
   local code=$?
-  local branch="" exit_part="" git_part=""
+  local started finished elapsed branch="" exit_part="" git_part=""
   local cwd cyan magenta reset
+  started=$(date +%s%N)
   _prompt_load_config
   cwd="${PWD/#$HOME/~}"
   if [ "$_prompt_cfg_git" = "1" ] && declare -F _git_segment_branch >/dev/null 2>&1; then
@@ -62,6 +77,9 @@ _prompt_build() {
     git_part="${magenta}(${branch})${reset} "
   fi
   PS1="${exit_part}${cyan}\u@\h${reset}:${cyan}${cwd}${reset} ${git_part}\$ "
+  finished=$(date +%s%N)
+  elapsed=$(( (finished - started) / 1000000 ))
+  _prompt_export_csv "$code" "$branch" "$elapsed"
   return "$code"
 }
 
